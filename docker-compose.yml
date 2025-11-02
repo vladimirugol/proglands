@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cookbook-postgres
+    environment:
+      POSTGRES_DB: cookbook
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./create_table.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cookbook"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - cookbook-network
+
+  app:
+    build: .
+    container_name: cookbook-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: cookbook
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    networks:
+      - cookbook-network
+
+volumes:
+  postgres_data:
+
+networks:
+  cookbook-network:
+    driver: bridge
+
